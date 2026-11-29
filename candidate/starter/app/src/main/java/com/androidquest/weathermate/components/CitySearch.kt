@@ -15,9 +15,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
+
 /**
  * Campo de pesquisa + lista de resultados. Não guarda estado: recebe a query
  * e os resultados e devolve eventos (estado "levantado" para quem o usa).
+ *
+ * A lista só aparece enquanto o utilizador está a escrever. Sem texto, nada é mostrado
+ * abaixo do campo, e ao escolher uma cidade a lista desaparece.
  */
 @Composable
 fun CitySearch(
@@ -26,6 +30,8 @@ fun CitySearch(
     results: List<String>,
     onCitySelected: (String) -> Unit
 ) {
+    val isSearching = query.isNotBlank()
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -46,23 +52,25 @@ fun CitySearch(
             }
         }
 
-        when {
-            results.isEmpty() -> Text(
-                text = "Nenhuma cidade encontrada para \"$query\".",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 12.dp)
-            )
+        if (isSearching) {
+            when {
+                results.isEmpty() -> Text(
+                    text = "Nenhuma cidade encontrada para \"$query\".",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
 
-            else -> Column(modifier = Modifier.padding(top = 8.dp)) {
-                results.forEach { city ->
-                    Text(
-                        text = city,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onCitySelected(city) }
-                            .padding(vertical = 12.dp)
-                    )
+                else -> Column(modifier = Modifier.padding(top = 8.dp)) {
+                    results.forEach { city ->
+                        Text(
+                            text = city,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onCitySelected(city) }
+                                .padding(vertical = 12.dp)
+                        )
+                    }
                 }
             }
         }
