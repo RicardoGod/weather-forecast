@@ -1,40 +1,41 @@
 package com.androidquest.weathermate.data.mock
 
+import com.androidquest.weathermate.data.viewModel.WeatherRepository
+import com.androidquest.weathermate.data.viewModel.WeatherSnapshot
+import com.androidquest.weathermate.model.City
+import com.androidquest.weathermate.model.CurrentWeather
 import com.androidquest.weathermate.model.DailyForecast
-import com.androidquest.weathermate.model.WeatherUiModel
 
-object MockWeatherData {
 
-    val lisbon = WeatherUiModel(
+object MockWeatherData : WeatherRepository {
+
+    private val cities = listOf(
+        City("Lisboa", "Portugal", 38.7223, -9.1393),
+        City("Porto", "Portugal", 41.1579, -8.6291),
+        City("Coimbra", "Portugal", 40.2033, -8.4103),
+        City("Faro", "Portugal", 37.0194, -7.9322)
+    )
+
+    val lisbonCurrent = CurrentWeather(
         city = "Lisboa",
         temperature = 22,
-        condition = "Parcialmente nublado",
-        high = 24,
-        low = 17,
-        forecast = listOf(
-            DailyForecast("Ter", "Sol", 24, 17),
-            DailyForecast("Qua", "Nuvens", 23, 16),
-            DailyForecast("Qui", "Chuva ligeira", 20, 15),
-            DailyForecast("Sex", "Sol", 25, 18)
-        )
+        feelsLike = 23,
+        windSpeed = 12,
+        description = "Parcialmente nublado",
+        max = 24,
+        min = 17
     )
 
-    val porto = WeatherUiModel(
-        city = "Porto",
-        temperature = 18,
-        condition = "Nublado",
-        high = 20,
-        low = 14,
-        forecast = listOf(
-            DailyForecast("Ter", "Nuvens", 20, 14),
-            DailyForecast("Qua", "Chuva", 17, 12),
-            DailyForecast("Qui", "Sol", 21, 15),
-            DailyForecast("Sex", "Sol", 22, 16)
-        )
+    val lisbonForecast = listOf(
+        DailyForecast("Ter", "Sol", 24, 17),
+        DailyForecast("Qua", "Nuvens", 23, 16),
+        DailyForecast("Qui", "Chuva ligeira", 20, 15),
+        DailyForecast("Sex", "Sol", 25, 18)
     )
 
-    val cities = listOf(
-        lisbon,
-        porto
-    )
+    override suspend fun searchCities(query: String): List<City> =
+        cities.filter { it.name.contains(query.trim(), ignoreCase = true) }
+
+    override suspend fun getWeather(city: City): WeatherSnapshot =
+        WeatherSnapshot(current = lisbonCurrent.copy(city = city.name), forecast = lisbonForecast)
 }

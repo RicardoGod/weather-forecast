@@ -1,5 +1,13 @@
 package com.androidquest.weathermate.model
 
+
+data class City(
+    val name: String,
+    val country: String?,
+    val latitude: Double,
+    val longitude: Double
+)
+
 data class DailyForecast(
     val day: String,
     val condition: String,
@@ -7,11 +15,12 @@ data class DailyForecast(
     val minTemperature: Int
 )
 
-data class WeatherUiModel(
+data class CurrentWeather(
     val city: String,
     val temperature: Int,
-    val condition: String,
-    val high: Int,
-    val low: Int,
-    val forecast: List<DailyForecast>
+    val feelsLike: Int,
+    val windSpeed: Int,
+    val description: String,
+    val max: Int,
+    val min: Int
 )
