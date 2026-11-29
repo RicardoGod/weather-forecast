@@ -18,9 +18,10 @@ import com.androidquest.weathermate.components.CitySearch
 import com.androidquest.weathermate.components.CurrentWeatherCard
 import com.androidquest.weathermate.components.ForecastRow
 import com.androidquest.weathermate.data.mock.MockWeatherData
+import com.androidquest.weathermate.data.viewModel.SearchUiState
+import com.androidquest.weathermate.model.City
 import com.androidquest.weathermate.model.CurrentWeather
 import com.androidquest.weathermate.model.DailyForecast
-
 
 
 val CardColor = Color(0xFFE6E0E9)
@@ -31,8 +32,9 @@ fun WeatherScreen(
     forecast: List<DailyForecast>,
     query: String,
     onQueryChange: (String) -> Unit,
-    results: List<String>,
-    onCitySelected: (String) -> Unit
+    searchState: SearchUiState,
+    onSearch: () -> Unit,
+    onCitySelected: (City) -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -55,15 +57,9 @@ fun WeatherScreen(
                 CitySearch(
                     query = query,
                     onQueryChange = onQueryChange,
-                    results = results,
+                    searchState = searchState,
+                    onSearch = onSearch,
                     onCitySelected = onCitySelected
-                )
-            }
-
-            item {
-                Text(
-                    text = "Atualizado agora (dados de exemplo)",
-                    style = MaterialTheme.typography.bodySmall
                 )
             }
 
@@ -89,10 +85,11 @@ fun WeatherScreen(
 fun WeatherScreenPreview() {
     WeatherScreen(
         current = MockWeatherData.lisbonCurrent,
-        forecast = MockWeatherData.lisbon.forecast,
+        forecast = MockWeatherData.lisbonForecast,
         query = "",
         onQueryChange = {},
-        results = MockWeatherData.cities.map { it.city },
+        searchState = SearchUiState.Idle,
+        onSearch = {},
         onCitySelected = {}
     )
 }

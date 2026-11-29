@@ -9,6 +9,8 @@ import java.text.Normalizer
  * - Query vazia (ou só espaços) devolve a lista completa.
  *
  * Função pura, sem Compose: pode ser testada sem emulador.
+ *
+ * TEMPORARIAMENTE SEM USO
  */
 fun filterCities(cities: List<String>, query: String): List<String> {
     val normalizedQuery = query.normalizeForSearch()

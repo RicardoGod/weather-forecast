@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -13,25 +17,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.androidquest.weathermate.data.viewModel.SearchUiState
+import com.androidquest.weathermate.model.City
 
 
-/**
- * Campo de pesquisa + lista de resultados. Não guarda estado: recebe a query
- * e os resultados e devolve eventos (estado "levantado" para quem o usa).
- *
- * A lista só aparece enquanto o utilizador está a escrever. Sem texto, nada é mostrado
- * abaixo do campo, e ao escolher uma cidade a lista desaparece.
- */
 @Composable
 fun CitySearch(
     query: String,
     onQueryChange: (String) -> Unit,
-    results: List<String>,
-    onCitySelected: (String) -> Unit
+    searchState: SearchUiState,
+    onSearch: () -> Unit,
+    onCitySelected: (City) -> Unit
 ) {
-    val isSearching = query.isNotBlank()
-
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -42,6 +41,8 @@ fun CitySearch(
                 onValueChange = onQueryChange,
                 label = { Text("Pesquisar cidade") },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions (onSearch = { onSearch() }),
                 modifier = Modifier.weight(1f)
             )
             TextButton(
@@ -52,24 +53,46 @@ fun CitySearch(
             }
         }
 
-        if (isSearching) {
-            when {
-                results.isEmpty() -> Text(
-                    text = "Nenhuma cidade encontrada para \"$query\".",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 12.dp)
-                )
+        Button (
+            onClick = onSearch,
+            enabled = query.isNotBlank(),
+            modifier = Modifier.padding(top = 8.dp)
+        ) {
+            Text("Pesquisar")
+        }
 
-                else -> Column(modifier = Modifier.padding(top = 8.dp)) {
-                    results.forEach { city ->
-                        Text(
-                            text = city,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onCitySelected(city) }
-                                .padding(vertical = 12.dp)
-                        )
+        when (searchState) {
+            SearchUiState.Idle -> Unit
+
+            SearchUiState.Searching -> CircularProgressIndicator(
+                modifier = Modifier.padding(top = 12.dp)
+            )
+
+            is SearchUiState.Error -> Text(
+                text = searchState.message,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 12.dp)
+            )
+
+            is SearchUiState.Results -> {
+                if (searchState.cities.isEmpty()) {
+                    Text(
+                        text = "Nenhuma cidade encontrada para \"$query\".",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 12.dp)
+                    )
+                } else {
+                    Column(modifier = Modifier.padding(top = 8.dp)) {
+                        searchState.cities.forEach { city ->
+                            Text(
+                                text = listOfNotNull(city.name, city.country).joinToString(", "),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onCitySelected(city) }
+                                    .padding(vertical = 12.dp)
+                            )
+                        }
                     }
                 }
             }
