@@ -2,6 +2,7 @@ package com.androidquest.weathermate.data.viewModel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.androidquest.weathermate.data.location.LocationProvider
 import com.androidquest.weathermate.data.mock.MockWeatherData
 import com.androidquest.weathermate.data.remote.ApiClient
 import com.androidquest.weathermate.data.repository.OpenMeteoRepository
@@ -15,8 +16,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-
-
 
 
 sealed interface WeatherUiState {
@@ -43,8 +42,8 @@ class WeatherViewModel(
 ) : ViewModel() {
 
     private val defaultCity = City("Lisboa", "Portugal", 38.7223, -9.1393)
-    private var selectedCity: City = defaultCity
     private var searchJob: Job? = null
+    private var retryAction: () -> Unit = {}
 
     private val _uiState = MutableStateFlow<WeatherUiState>(WeatherUiState.Loading)
     val uiState: StateFlow<WeatherUiState> = _uiState.asStateFlow()
@@ -82,17 +81,39 @@ class WeatherViewModel(
     }
 
     fun selectCity(city: City) {
-        selectedCity = city
         clearSearch()
         loadWeather(city)
     }
 
-    fun retry() = loadWeather(selectedCity)
+    /** Usa a posição do celular. Só chame depois de a permissão ser concedida. */
+    fun selectCurrentLocation(locationProvider: LocationProvider) {
+        clearSearch()
+        load(retry = { selectCurrentLocation(locationProvider) }) {
+            val location = locationProvider.currentLocation()
+            City(
+                name = "Minha localização",
+                country = null,
+                latitude = location.latitude,
+                longitude = location.longitude
+            )
+        }
+    }
+
+    /** Usado quando o utilizador recusa a permissão: mostra a cidade padrão. */
+    fun showDefaultCity() = loadWeather(defaultCity)
+
+    fun retry() = retryAction()
 
     private fun loadWeather(city: City) {
+        load(retry = { loadWeather(city) }) { city }
+    }
+
+    private fun load(retry: () -> Unit, resolveCity: suspend () -> City) {
+        retryAction = retry
         _uiState.value = WeatherUiState.Loading
         viewModelScope.launch {
             try {
+                val city = resolveCity()
                 val snapshot = repository.getWeather(city)
                 _uiState.value = WeatherUiState.Success(snapshot.current, snapshot.forecast)
             } catch (e: CancellationException) {

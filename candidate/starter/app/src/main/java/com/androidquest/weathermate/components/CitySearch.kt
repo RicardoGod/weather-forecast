@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,14 +23,18 @@ import androidx.compose.ui.unit.dp
 import com.androidquest.weathermate.data.viewModel.SearchUiState
 import com.androidquest.weathermate.model.City
 
-
+/**
+ * Campo de pesquisa, botão de localização e resultados. Não guarda estado:
+ * recebe valores e devolve eventos.
+ */
 @Composable
 fun CitySearch(
     query: String,
     onQueryChange: (String) -> Unit,
     searchState: SearchUiState,
     onSearch: () -> Unit,
-    onCitySelected: (City) -> Unit
+    onCitySelected: (City) -> Unit,
+    onUseMyLocation: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -42,7 +47,7 @@ fun CitySearch(
                 label = { Text("Pesquisar cidade") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions (onSearch = { onSearch() }),
+                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 modifier = Modifier.weight(1f)
             )
             TextButton(
@@ -53,12 +58,19 @@ fun CitySearch(
             }
         }
 
-        Button (
-            onClick = onSearch,
-            enabled = query.isNotBlank(),
-            modifier = Modifier.padding(top = 8.dp)
+        Row(
+            modifier = Modifier.padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Pesquisar")
+            Button(
+                onClick = onSearch,
+                enabled = query.isNotBlank()
+            ) {
+                Text("Pesquisar")
+            }
+            OutlinedButton (onClick = onUseMyLocation) {
+                Text("Usar minha localização")
+            }
         }
 
         when (searchState) {

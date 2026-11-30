@@ -34,7 +34,8 @@ fun WeatherScreen(
     onQueryChange: (String) -> Unit,
     searchState: SearchUiState,
     onSearch: () -> Unit,
-    onCitySelected: (City) -> Unit
+    onCitySelected: (City) -> Unit,
+    onUseMyLocation: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -59,7 +60,8 @@ fun WeatherScreen(
                     onQueryChange = onQueryChange,
                     searchState = searchState,
                     onSearch = onSearch,
-                    onCitySelected = onCitySelected
+                    onCitySelected = onCitySelected,
+                    onUseMyLocation = onUseMyLocation
                 )
             }
 
@@ -90,6 +92,7 @@ fun WeatherScreenPreview() {
         onQueryChange = {},
         searchState = SearchUiState.Idle,
         onSearch = {},
-        onCitySelected = {}
+        onCitySelected = {},
+        onUseMyLocation = {}
     )
 }
