@@ -15,17 +15,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-
-
-
+/** Dados de tempo já carregados. A tela continua a mostrá-los durante uma atualização. */
+data class WeatherContent(
+    val current: CurrentWeather,
+    val forecast: List<DailyForecast>
+)
 
 sealed interface WeatherUiState {
-    data object Loading : WeatherUiState
-    data class Success(
-        val current: CurrentWeather,
-        val forecast: List<DailyForecast>
-    ) : WeatherUiState
-    data class Error(val message: String) : WeatherUiState
+    /** Pedido em curso. Se já houver dados anteriores, a tela continua visível. */
+    data class Loading(val previous: WeatherContent? = null) : WeatherUiState
+    data class Success(val content: WeatherContent) : WeatherUiState
+    /** Falha. Se havia dados anteriores, eles continuam visíveis com um aviso. */
+    data class Error(val message: String, val previous: WeatherContent? = null) : WeatherUiState
 }
 
 sealed interface SearchUiState {
@@ -43,10 +44,11 @@ class WeatherViewModel(
 ) : ViewModel() {
 
     private val defaultCity = City("Lisboa", "Portugal", 38.7223, -9.1393)
-    private var selectedCity: City = defaultCity
     private var searchJob: Job? = null
+    private var loadJob: Job? = null
+    private var retryAction: () -> Unit = {}
 
-    private val _uiState = MutableStateFlow<WeatherUiState>(WeatherUiState.Loading)
+    private val _uiState = MutableStateFlow<WeatherUiState>(WeatherUiState.Loading())
     val uiState: StateFlow<WeatherUiState> = _uiState.asStateFlow()
 
     private val _searchState = MutableStateFlow<SearchUiState>(SearchUiState.Idle)
@@ -82,24 +84,65 @@ class WeatherViewModel(
     }
 
     fun selectCity(city: City) {
-        selectedCity = city
         clearSearch()
         loadWeather(city)
     }
 
-    fun retry() = loadWeather(selectedCity)
+    /** Usa a posição do celular. Só chame depois de a permissão ser concedida. */
+//    fun selectCurrentLocation(locationProvider: LocationProvider) {
+//        clearSearch()
+//        load(retry = { selectCurrentLocation(locationProvider) }) {
+//            val location = locationProvider.currentLocation()
+//            City(
+//                name = "Minha localização",
+//                country = null,
+//                latitude = location.latitude,
+//                longitude = location.longitude
+//            )
+//        }
+//    }
+
+    /** Usado quando o utilizador recusa a permissão: mostra a cidade padrão. */
+    fun showDefaultCity() {
+        loadWeather(defaultCity)
+    }
+
+    fun retry() = retryAction()
 
     private fun loadWeather(city: City) {
-        _uiState.value = WeatherUiState.Loading
-        viewModelScope.launch {
+        load(retry = { loadWeather(city) }) { city }
+    }
+
+    private fun load(retry: () -> Unit, resolveCity: suspend () -> City) {
+        retryAction = retry
+        val previous = currentContent()
+        _uiState.value = WeatherUiState.Loading(previous)
+
+        // Um pedido novo cancela o anterior, para o resultado antigo não sobrescrever o novo.
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             try {
+                val city = resolveCity()
                 val snapshot = repository.getWeather(city)
-                _uiState.value = WeatherUiState.Success(snapshot.current, snapshot.forecast)
+                _uiState.value = WeatherUiState.Success(
+                    WeatherContent(snapshot.current, snapshot.forecast)
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.value = WeatherUiState.Error(e.message ?: "Erro desconhecido.")
+                _uiState.value = WeatherUiState.Error(
+                    message = e.message ?: "Erro desconhecido.",
+                    previous = previous
+                )
             }
         }
     }
+
+    /** Dados que a tela pode continuar a mostrar agora, se existirem. */
+    private fun currentContent(): WeatherContent? =
+        when (val state = _uiState.value) {
+            is WeatherUiState.Success -> state.content
+            is WeatherUiState.Loading -> state.previous
+            is WeatherUiState.Error -> state.previous
+        }
 }

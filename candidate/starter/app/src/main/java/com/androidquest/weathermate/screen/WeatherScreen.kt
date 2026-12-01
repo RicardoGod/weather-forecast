@@ -1,14 +1,18 @@
 package com.androidquest.weathermate.screen
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,6 +28,8 @@ import com.androidquest.weathermate.model.CurrentWeather
 import com.androidquest.weathermate.model.DailyForecast
 
 
+
+
 val CardColor = Color(0xFFE6E0E9)
 
 @Composable
@@ -34,7 +40,11 @@ fun WeatherScreen(
     onQueryChange: (String) -> Unit,
     searchState: SearchUiState,
     onSearch: () -> Unit,
-    onCitySelected: (City) -> Unit
+    onCitySelected: (City) -> Unit,
+//    onUseMyLocation: () -> Unit,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onRetry: () -> Unit = {}
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -59,8 +69,30 @@ fun WeatherScreen(
                     onQueryChange = onQueryChange,
                     searchState = searchState,
                     onSearch = onSearch,
-                    onCitySelected = onCitySelected
+                    onCitySelected = onCitySelected,
                 )
+            }
+
+            // Indicador de atualização: a tela continua visível e utilizável.
+            if (isLoading) {
+                item {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+
+            // Erro com dados anteriores: mostra aviso e permite tentar de novo.
+            if (errorMessage != null) {
+                item {
+                    Column {
+                        Text(
+                            text = errorMessage,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        TextButton(onClick = onRetry) {
+                            Text("Tentar novamente")
+                        }
+                    }
+                }
             }
 
             item { CurrentWeatherCard(current) }
@@ -90,6 +122,9 @@ fun WeatherScreenPreview() {
         onQueryChange = {},
         searchState = SearchUiState.Idle,
         onSearch = {},
-        onCitySelected = {}
+        onCitySelected = {},
+//        onUseMyLocation = {},
+        isLoading = true,
+        errorMessage = "Sem ligação à internet. Tente novamente."
     )
 }
