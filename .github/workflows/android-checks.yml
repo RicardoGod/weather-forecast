@@ -58,13 +58,15 @@ jobs:
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
           api-level: 30
-          target: default
+          target: aosp_atd
           arch: x86_64
+          profile: pixel_6
           disable-animations: true
           script: |
+            adb wait-for-device
             ./gradlew installDebug
             adb shell am start -n com.androidquest.weathermate/.MainActivity
-            sleep 5
+            sleep 3
             mkdir -p build/outputs
             adb exec-out screencap -p > build/outputs/candidate-screenshot.png
 
