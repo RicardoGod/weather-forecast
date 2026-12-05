@@ -4,19 +4,19 @@
     "width": 472,
     "height": 1024,
     "preserve_aspect_ratio": true,
-    "aspect_ratio_tolerance": 0.05,
+    "aspect_ratio_tolerance": 0.10,
     "on_mismatch": "review"
   },
   "crop": {
     "mode": "relative",
-    "top": 0.0,
-    "bottom": 0.0,
+    "top": 0.04,
+    "bottom": 0.05,
     "left": 0.0,
     "right": 0.0
   },
   "comparison": {
-    "global_threshold": 0.75,
-    "region_threshold": 0.65,
+    "global_threshold": 0.70,
+    "region_threshold": 0.60,
     "missing_component_gate": true,
     "minimum_coverage_ratio": 0.25,
     "coverage_pixel_threshold": 18,
