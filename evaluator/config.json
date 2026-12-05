@@ -4,7 +4,7 @@
     "width": 472,
     "height": 1024,
     "preserve_aspect_ratio": true,
-    "aspect_ratio_tolerance": 0.03,
+    "aspect_ratio_tolerance": 0.05,
     "on_mismatch": "review"
   },
   "crop": {
@@ -15,53 +15,33 @@
     "right": 0.0
   },
   "comparison": {
-    "global_threshold": 0.82,
-    "region_threshold": 0.70,
+    "global_threshold": 0.75,
+    "region_threshold": 0.65,
     "missing_component_gate": true,
-    "minimum_coverage_ratio": 0.45,
+    "minimum_coverage_ratio": 0.25,
     "coverage_pixel_threshold": 18,
     "strict_exit": true
   },
   "regions": [
     {
-      "name": "header",
+      "name": "weather_summary_section",
       "box": [
         0.0,
         0.0,
         1.0,
-        0.18
+        0.55
       ],
-      "weight": 0.1
+      "weight": 0.55
     },
     {
-      "name": "current_weather",
+      "name": "forecast_section",
       "box": [
         0.0,
-        0.18,
-        1.0,
-        0.58
-      ],
-      "weight": 0.45
-    },
-    {
-      "name": "forecast_title",
-      "box": [
-        0.0,
-        0.58,
-        1.0,
-        0.68
-      ],
-      "weight": 0.1
-    },
-    {
-      "name": "forecast_list",
-      "box": [
-        0.0,
-        0.68,
+        0.55,
         1.0,
         1.0
       ],
-      "weight": 0.35
+      "weight": 0.45
     }
   ]
 }

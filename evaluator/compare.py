@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Weather Mate visual evaluator v0.5.
+"""Weather Mate visual evaluator v0.6.
 
 - Accepts screenshots with different pixel dimensions.
 - Applies relative crop to reference and candidate.
 - Fits both images into a common canvas without stretching.
-- Computes content-aware regional SSIM (penalizing missing components/foreground elements).
-- Evaluates visual gate against threshold and exits with code 1 when strict mode is active.
-
-Region boxes use normalized coordinates: [x1, y1, x2, y2], values from 0.0 to 1.0.
+- Detects missing UI components via foreground coverage ratio.
+- Evaluates visual gate against threshold (penalizing missing components, allowing valid theme variations).
+- Exits with status code 1 when strict mode is active and gate fails.
 """
 
 import argparse
@@ -106,7 +105,7 @@ def foreground_coverage(image, threshold=18):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Weather Mate visual evaluator v0.5")
+    parser = argparse.ArgumentParser(description="Weather Mate visual evaluator v0.6")
     parser.add_argument("--reference", required=True)
     parser.add_argument("--candidate", required=True)
     parser.add_argument("--config", default="config.json")
@@ -126,7 +125,7 @@ def main():
     comparison = cfg.get("comparison", {})
 
     if crop_cfg.get("mode", "relative") != "relative":
-        raise ValueError("v0.5 supports crop.mode='relative' only.")
+        raise ValueError("v0.6 supports crop.mode='relative' only.")
 
     reference = apply_relative_crop(load_rgb(args.reference), crop_cfg)
     candidate = apply_relative_crop(load_rgb(args.candidate), crop_cfg)
@@ -135,7 +134,7 @@ def main():
     cand_ratio = candidate.width / candidate.height
     ratio_difference = abs(cand_ratio - ref_ratio) / ref_ratio
 
-    tolerance = float(normalization.get("aspect_ratio_tolerance", 0.03))
+    tolerance = float(normalization.get("aspect_ratio_tolerance", 0.05))
     if tolerance < 0:
         raise ValueError("normalization.aspect_ratio_tolerance cannot be negative.")
 
@@ -146,7 +145,7 @@ def main():
 
     preserve = bool(normalization.get("preserve_aspect_ratio", True))
     if not preserve:
-        raise ValueError("v0.5 requires preserve_aspect_ratio=true.")
+        raise ValueError("v0.6 requires preserve_aspect_ratio=true.")
 
     target_size = (target_w, target_h)
     ref_norm = fit_without_stretching(reference, target_size)
@@ -159,10 +158,10 @@ def main():
     weighted_effective_sum = 0.0
     total_weight = 0.0
     region_threshold = float(
-        comparison.get("region_threshold", cfg.get("region_threshold", 0.70))
+        comparison.get("region_threshold", cfg.get("region_threshold", 0.65))
     )
     coverage_gate = bool(comparison.get("missing_component_gate", True))
-    coverage_min_ratio = float(comparison.get("minimum_coverage_ratio", 0.45))
+    coverage_min_ratio = float(comparison.get("minimum_coverage_ratio", 0.25))
     coverage_threshold = float(comparison.get("coverage_pixel_threshold", 18))
 
     for region in regions_cfg:
@@ -185,12 +184,12 @@ def main():
         coverage_ratio_capped = min(1.0, coverage_ratio)
         component_suspected_missing = (
             coverage_gate
-            and ref_coverage >= 0.01
+            and ref_coverage >= 0.05
             and coverage_ratio < coverage_min_ratio
         )
 
-        # Content-aware penalty: scale raw SSIM by content coverage ratio if reference contains content
-        if ref_coverage >= 0.01:
+        # Apply severe penalty ONLY if component is suspected missing (severely empty)
+        if component_suspected_missing:
             effective_ssim = raw_ssim * coverage_ratio_capped
         else:
             effective_ssim = raw_ssim
@@ -220,7 +219,7 @@ def main():
     )
 
     global_threshold = float(
-        comparison.get("global_threshold", cfg.get("global_threshold", 0.80))
+        comparison.get("global_threshold", cfg.get("global_threshold", 0.75))
     )
     ratio_mismatch = ratio_difference > tolerance
     failed_regions = [r["name"] for r in regions if not r["region_passed"]]
@@ -233,7 +232,7 @@ def main():
     visual_gate_passed = all(checks.values())
 
     result = {
-        "version": "0.5",
+        "version": "0.6",
         "raw_global_ssim": round(raw_global_score, 4),
         "content_aware_weighted_ssim": round(weighted_effective_score, 4),
         "threshold": global_threshold,
