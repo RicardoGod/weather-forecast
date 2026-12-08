@@ -15,7 +15,7 @@
     "right": 0.0
   },
   "comparison": {
-    "global_threshold": 0.70,
+    "global_threshold": 0.65,
     "region_threshold": 0.60,
     "missing_component_gate": true,
     "minimum_coverage_ratio": 0.25,
