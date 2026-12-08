@@ -4,7 +4,7 @@
     "width": 472,
     "height": 1024,
     "preserve_aspect_ratio": true,
-    "aspect_ratio_tolerance": 0.10,
+    "aspect_ratio_tolerance": 0.05,
     "on_mismatch": "review"
   },
   "crop": {
