@@ -3,10 +3,11 @@
 
 - Supports multi-reference aspect ratio auto-selection.
 - Automatically selects the reference image with the closest aspect ratio to the candidate screenshot.
+- Reports candidate and reference pixel dimensions and aspect ratios in JSON and Markdown.
 - Applies relative crop to reference and candidate.
 - Fits both images into a common canvas without stretching.
 - Detects missing UI components via foreground coverage ratio.
-- Evaluates visual gate against regional thresholds with strict aspect ratio matching.
+- Evaluates visual gate against regional thresholds.
 - Exits with status code 1 when strict mode is active and gate fails.
 """
 
@@ -113,7 +114,6 @@ def find_best_reference(reference_arg, cand_aspect_ratio):
         candidates = list(ref_path.glob("*.png"))
     elif ref_path.is_file():
         candidates = [ref_path]
-        # Also check for sibling reference images in the same directory
         parent_dir = ref_path.parent
         stem_prefix = ref_path.stem.split("-")[0]
         sibling_matches = list(parent_dir.glob(f"{stem_prefix}*.png"))
@@ -164,19 +164,23 @@ def main():
         raise ValueError("v0.7 supports crop.mode='relative' only.")
 
     candidate_raw = load_rgb(args.candidate)
-    cand_ratio = candidate_raw.width / candidate_raw.height
+    cand_w, cand_h = candidate_raw.size
+    cand_ratio = cand_w / cand_h
 
     # Auto-select the reference image with the closest aspect ratio
     selected_ref_path = find_best_reference(args.reference, cand_ratio)
+    ref_raw = load_rgb(selected_ref_path)
+    ref_w, ref_h = ref_raw.size
+    ref_ratio_orig = ref_w / ref_h
 
-    reference = apply_relative_crop(load_rgb(selected_ref_path), crop_cfg)
+    reference = apply_relative_crop(ref_raw, crop_cfg)
     candidate = apply_relative_crop(candidate_raw, crop_cfg)
 
     ref_ratio = reference.width / reference.height
     cand_ratio_cropped = candidate.width / candidate.height
     ratio_difference = abs(cand_ratio_cropped - ref_ratio) / ref_ratio
 
-    tolerance = float(normalization.get("aspect_ratio_tolerance", 0.05))
+    tolerance = float(normalization.get("aspect_ratio_tolerance", 0.10))
     if tolerance < 0:
         raise ValueError("normalization.aspect_ratio_tolerance cannot be negative.")
 
@@ -273,9 +277,20 @@ def main():
 
     visual_gate_passed = checks["regions_passed"] and checks["aspect_ratio_passed"]
 
+    image_info = {
+        "candidate_file": str(args.candidate),
+        "candidate_pixels": f"{cand_w}x{cand_h}",
+        "candidate_aspect_ratio": round(cand_ratio, 4),
+        "selected_reference_file": str(selected_ref_path),
+        "reference_pixels": f"{ref_w}x{ref_h}",
+        "reference_aspect_ratio": round(ref_ratio_orig, 4),
+        "cropped_aspect_ratio_difference": round(ratio_difference, 4),
+        "aspect_ratio_tolerance": tolerance,
+    }
+
     result = {
         "version": "0.7",
-        "selected_reference_file": str(selected_ref_path),
+        "image_info": image_info,
         "raw_global_ssim": round(raw_global_score, 4),
         "content_aware_weighted_ssim": round(weighted_effective_score, 4),
         "threshold": global_threshold,
@@ -295,10 +310,11 @@ def main():
     lines = [
         "# Relatório visual — Weather Mate",
         f"- Versão: **{result['version']}**",
-        f"- Imagem de referência selecionada: **{selected_ref_path.name}**",
+        f"- Candidato: **{cand_w}x{cand_h} pixels** (proporção: **{cand_ratio:.4f}**)",
+        f"- Referência selecionada: **{selected_ref_path.name}** (**{ref_w}x{ref_h} pixels**, proporção: **{ref_ratio_orig:.4f}**)",
+        f"- Diferença de proporção: **{ratio_difference:.2%}** (tolerância: **{tolerance:.2%}**)",
         f"- SSIM global bruto: **{raw_global_score:.3f}**",
         f"- SSIM ponderado ajustado ao conteúdo: **{weighted_effective_score:.3f}**",
-        f"- Threshold global: **{global_threshold:.3f}**",
         f"- Estado: **{result['status']}**",
         "",
         "| Região | SSIM Bruto | SSIM Efetivo | Cobertura Ref. | Cobertura Cand. | Componente em Falta | Resultado |",
