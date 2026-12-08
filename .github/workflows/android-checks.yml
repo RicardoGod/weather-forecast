@@ -78,7 +78,7 @@ jobs:
       - name: Evaluate Candidate Visual Screenshot
         run: |
           python evaluator/compare.py \
-            --reference reference/wheather-home.png \
+            --reference reference/weather-home.png \
             --candidate build/outputs/candidate-screenshot.png \
             --config evaluator/config.json \
             --strict \
