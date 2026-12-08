@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.androidquest.weathermate.model.CurrentWeather
 import com.androidquest.weathermate.screen.CardColor
 
+
 @Composable
 fun CurrentWeatherCard(weather: CurrentWeather) {
     Card(
@@ -52,6 +53,11 @@ fun CurrentWeatherCard(weather: CurrentWeather) {
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Sensação ${weather.feelsLike}° · Vento ${weather.windSpeed} km/h",
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
     }
 }

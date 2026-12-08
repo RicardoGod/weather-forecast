@@ -19,20 +19,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.androidquest.weathermate.domain.filterCities
 import com.androidquest.weathermate.screen.WeatherScreen
 
 
 
-/**
- * Liga o ViewModel ao ecrã e trata dos 3 estados: carregando, erro e sucesso.
- *
- * A query de pesquisa vive aqui (e não no composable da tela), para não se perder
- * quando o estado passa por Loading e a tela é trocada pelo spinner.
- */
 @Composable
 fun WeatherRoute(viewModel: WeatherViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
+    val searchState by viewModel.searchState.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
 
     when (val s = state) {
@@ -52,7 +46,7 @@ fun WeatherRoute(viewModel: WeatherViewModel = viewModel()) {
             ) {
                 Text(text = s.message, style = MaterialTheme.typography.bodyLarge)
                 Button(
-                    onClick = { viewModel.loadWeather("Lisboa") },
+                    onClick = { viewModel.retry() },
                     modifier = Modifier.padding(top = 16.dp)
                 ) {
                     Text("Tentar novamente")
@@ -65,11 +59,15 @@ fun WeatherRoute(viewModel: WeatherViewModel = viewModel()) {
                 current = s.current,
                 forecast = s.forecast,
                 query = query,
-                onQueryChange = { query = it },
-                results = filterCities(viewModel.availableCities, query),
+                onQueryChange = { newQuery ->
+                    query = newQuery
+                    if (newQuery.isBlank()) viewModel.clearSearch()
+                },
+                searchState = searchState,
+                onSearch = { viewModel.search(query) },
                 onCitySelected = { city ->
                     query = ""
-                    viewModel.loadWeather(city)
+                    viewModel.selectCity(city)
                 }
             )
         }
