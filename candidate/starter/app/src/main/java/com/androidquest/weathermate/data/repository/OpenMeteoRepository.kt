@@ -2,12 +2,10 @@ package com.androidquest.weathermate.data.repository
 
 import com.androidquest.weathermate.data.remote.ForecastApi
 import com.androidquest.weathermate.data.remote.GeocodingApi
-import com.androidquest.weathermate.data.viewModel.WeatherRepository
-import com.androidquest.weathermate.data.viewModel.WeatherSnapshot
 import com.androidquest.weathermate.domain.describeWeatherCode
-import com.androidquest.weathermate.model.City
-import com.androidquest.weathermate.model.CurrentWeather
-import com.androidquest.weathermate.model.DailyForecast
+import com.androidquest.weathermate.domain.model.City
+import com.androidquest.weathermate.domain.model.CurrentWeather
+import com.androidquest.weathermate.domain.model.DailyForecast
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,7 +15,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.roundToInt
 
-
+/** Erro com mensagem já pensada para o utilizador. */
 class WeatherException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 class OpenMeteoRepository(

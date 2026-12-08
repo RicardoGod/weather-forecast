@@ -1,4 +1,4 @@
-package com.androidquest.weathermate.screen
+package com.androidquest.weathermate.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,20 +18,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.androidquest.weathermate.components.CitySearch
-import com.androidquest.weathermate.components.CurrentWeatherCard
-import com.androidquest.weathermate.components.ForecastRow
 import com.androidquest.weathermate.data.mock.MockWeatherData
-import com.androidquest.weathermate.data.viewModel.SearchUiState
-import com.androidquest.weathermate.model.City
-import com.androidquest.weathermate.model.CurrentWeather
-import com.androidquest.weathermate.model.DailyForecast
+import com.androidquest.weathermate.domain.model.City
+import com.androidquest.weathermate.domain.model.CurrentWeather
+import com.androidquest.weathermate.domain.model.DailyForecast
+import com.androidquest.weathermate.ui.components.CitySearch
+import com.androidquest.weathermate.ui.components.CurrentWeatherCard
+import com.androidquest.weathermate.ui.components.ForecastRow
+import com.androidquest.weathermate.ui.state.SearchUiState
 
-
-
-
-val CardColor = Color(0xFFE6E0E9)
-
+/**
+ * Tela inicial: pesquisa, cartão do tempo e previsão.
+ * Não conhece ViewModel nem repositório: recebe valores e envia eventos.
+ */
 @Composable
 fun WeatherScreen(
     current: CurrentWeather,
@@ -41,7 +40,9 @@ fun WeatherScreen(
     searchState: SearchUiState,
     onSearch: () -> Unit,
     onCitySelected: (City) -> Unit,
-//    onUseMyLocation: () -> Unit,
+    onUseMyLocation: () -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     isLoading: Boolean = false,
     errorMessage: String? = null,
     onRetry: () -> Unit = {}
@@ -70,6 +71,7 @@ fun WeatherScreen(
                     searchState = searchState,
                     onSearch = onSearch,
                     onCitySelected = onCitySelected,
+                    onUseMyLocation = onUseMyLocation
                 )
             }
 
@@ -95,7 +97,13 @@ fun WeatherScreen(
                 }
             }
 
-            item { CurrentWeatherCard(current) }
+            item {
+                CurrentWeatherCard(
+                    weather = current,
+                    isFavorite = isFavorite,
+                    onToggleFavorite = onToggleFavorite
+                )
+            }
 
             item {
                 Text(
@@ -123,7 +131,9 @@ fun WeatherScreenPreview() {
         searchState = SearchUiState.Idle,
         onSearch = {},
         onCitySelected = {},
-//        onUseMyLocation = {},
+        onUseMyLocation = {},
+        isFavorite = true,
+        onToggleFavorite = {},
         isLoading = true,
         errorMessage = "Sem ligação à internet. Tente novamente."
     )

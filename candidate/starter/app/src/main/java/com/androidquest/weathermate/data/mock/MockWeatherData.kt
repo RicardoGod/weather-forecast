@@ -1,12 +1,14 @@
 package com.androidquest.weathermate.data.mock
 
-import com.androidquest.weathermate.data.viewModel.WeatherRepository
-import com.androidquest.weathermate.data.viewModel.WeatherSnapshot
-import com.androidquest.weathermate.model.City
-import com.androidquest.weathermate.model.CurrentWeather
-import com.androidquest.weathermate.model.DailyForecast
+import com.androidquest.weathermate.data.repository.WeatherRepository
+import com.androidquest.weathermate.data.repository.WeatherSnapshot
+import com.androidquest.weathermate.domain.model.City
+import com.androidquest.weathermate.domain.model.CurrentWeather
+import com.androidquest.weathermate.domain.model.DailyForecast
 
-
+/**
+ * Dados fictícios para previews e testes (Missão 07). Não é usado no app em execução.
+ */
 object MockWeatherData : WeatherRepository {
 
     private val cities = listOf(

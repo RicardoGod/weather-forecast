@@ -9,7 +9,7 @@ import retrofit2.Retrofit
 import retrofit2.http.GET
 import retrofit2.http.Query
 
-
+// Retrofit não aceita valores padrão nos parâmetros: passe sempre todos.
 interface GeocodingApi {
     @GET("v1/search")
     suspend fun search(

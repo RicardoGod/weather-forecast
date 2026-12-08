@@ -1,49 +1,42 @@
-package com.androidquest.weathermate.data.viewModel
+package com.androidquest.weathermate.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.androidquest.weathermate.data.mock.MockWeatherData
+import com.androidquest.weathermate.data.local.AppDatabase
+import com.androidquest.weathermate.data.location.LocationProvider
 import com.androidquest.weathermate.data.remote.ApiClient
+import com.androidquest.weathermate.data.repository.FavoritesRepository
 import com.androidquest.weathermate.data.repository.OpenMeteoRepository
-import com.androidquest.weathermate.model.City
-import com.androidquest.weathermate.model.CurrentWeather
-import com.androidquest.weathermate.model.DailyForecast
+import com.androidquest.weathermate.data.repository.RoomFavoritesRepository
+import com.androidquest.weathermate.data.repository.WeatherRepository
+import com.androidquest.weathermate.domain.model.City
+import com.androidquest.weathermate.ui.state.SearchUiState
+import com.androidquest.weathermate.ui.state.WeatherContent
+import com.androidquest.weathermate.ui.state.WeatherUiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-/** Dados de tempo já carregados. A tela continua a mostrá-los durante uma atualização. */
-data class WeatherContent(
-    val current: CurrentWeather,
-    val forecast: List<DailyForecast>
-)
 
-sealed interface WeatherUiState {
-    /** Pedido em curso. Se já houver dados anteriores, a tela continua visível. */
-    data class Loading(val previous: WeatherContent? = null) : WeatherUiState
-    data class Success(val content: WeatherContent) : WeatherUiState
-    /** Falha. Se havia dados anteriores, eles continuam visíveis com um aviso. */
-    data class Error(val message: String, val previous: WeatherContent? = null) : WeatherUiState
-}
+/**
+ * Coordena estado e ações. As dependências são criadas aqui, e a UI só envia eventos.
+ * AndroidViewModel recebe só o Application, o que permite o viewModel() padrão do Compose.
+ */
+class WeatherViewModel(application: Application) : AndroidViewModel(application) {
 
-sealed interface SearchUiState {
-    data object Idle : SearchUiState
-    data object Searching : SearchUiState
-    data class Results(val cities: List<City>) : SearchUiState
-    data class Error(val message: String) : SearchUiState
-}
-
-class WeatherViewModel(
-    private val repository: WeatherRepository = OpenMeteoRepository(
-        ApiClient.geocodingApi,
-        ApiClient.forecastApi
-    )
-) : ViewModel() {
-
+    private val weatherRepository: WeatherRepository =
+        OpenMeteoRepository(ApiClient.geocodingApi, ApiClient.forecastApi)
+    private val favoritesRepository: FavoritesRepository =
+        RoomFavoritesRepository(AppDatabase.get(application).favoriteCityDao())
+    private val locationProvider = LocationProvider(application)
     private val defaultCity = City("Lisboa", "Portugal", 38.7223, -9.1393)
+
     private var searchJob: Job? = null
     private var loadJob: Job? = null
     private var retryAction: () -> Unit = {}
@@ -54,6 +47,18 @@ class WeatherViewModel(
     private val _searchState = MutableStateFlow<SearchUiState>(SearchUiState.Idle)
     val searchState: StateFlow<SearchUiState> = _searchState.asStateFlow()
 
+    /** Cidade cujo tempo está na tela. */
+    private val _currentCity = MutableStateFlow<City?>(null)
+
+    val favorites: StateFlow<List<City>> = favoritesRepository.observeFavorites()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val isCurrentFavorite: StateFlow<Boolean> =
+        combine(favorites, _currentCity) { list, city ->
+            city != null && list.any { it.isSameLocation(city) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    // Deve vir depois das propriedades acima, porque o init usa todas elas.
     init {
         loadWeather(defaultCity)
     }
@@ -68,7 +73,7 @@ class WeatherViewModel(
         _searchState.value = SearchUiState.Searching
         searchJob = viewModelScope.launch {
             try {
-                val cities = repository.searchCities(query)
+                val cities = weatherRepository.searchCities(query)
                 _searchState.value = SearchUiState.Results(cities)
             } catch (e: CancellationException) {
                 throw e
@@ -89,18 +94,18 @@ class WeatherViewModel(
     }
 
     /** Usa a posição do celular. Só chame depois de a permissão ser concedida. */
-//    fun selectCurrentLocation(locationProvider: LocationProvider) {
-//        clearSearch()
-//        load(retry = { selectCurrentLocation(locationProvider) }) {
-//            val location = locationProvider.currentLocation()
-//            City(
-//                name = "Minha localização",
-//                country = null,
-//                latitude = location.latitude,
-//                longitude = location.longitude
-//            )
-//        }
-//    }
+    fun selectCurrentLocation() {
+        clearSearch()
+        load(retry = { selectCurrentLocation() }) {
+            val location = locationProvider.currentLocation()
+            City(
+                name = "Minha localização",
+                country = null,
+                latitude = location.latitude,
+                longitude = location.longitude
+            )
+        }
+    }
 
     /** Usado quando o utilizador recusa a permissão: mostra a cidade padrão. */
     fun showDefaultCity() {
@@ -108,6 +113,25 @@ class WeatherViewModel(
     }
 
     fun retry() = retryAction()
+
+    /** Adiciona ou remove a cidade atual dos favoritos. */
+    fun toggleFavorite() {
+        val city = _currentCity.value ?: return
+        val alreadyFavorite = favorites.value.any { it.isSameLocation(city) }
+        viewModelScope.launch {
+            if (alreadyFavorite) {
+                favoritesRepository.removeFavorite(city)
+            } else {
+                favoritesRepository.addFavorite(city)
+            }
+        }
+    }
+
+    fun removeFavorite(city: City) {
+        viewModelScope.launch {
+            favoritesRepository.removeFavorite(city)
+        }
+    }
 
     private fun loadWeather(city: City) {
         load(retry = { loadWeather(city) }) { city }
@@ -123,7 +147,8 @@ class WeatherViewModel(
         loadJob = viewModelScope.launch {
             try {
                 val city = resolveCity()
-                val snapshot = repository.getWeather(city)
+                _currentCity.value = city
+                val snapshot = weatherRepository.getWeather(city)
                 _uiState.value = WeatherUiState.Success(
                     WeatherContent(snapshot.current, snapshot.forecast)
                 )

@@ -3,7 +3,7 @@ package com.androidquest.weathermate.data.remote.dto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-
+/** Geocoding: quando não há resultados, o campo "results" nem sequer existe. Por isso é nullable. */
 @Serializable
 data class GeocodingResponseDto(
     val results: List<GeocodingResultDto>? = null

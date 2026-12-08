@@ -1,12 +1,16 @@
-package com.androidquest.weathermate.model
+package com.androidquest.weathermate.domain.model
 
-
+/** Cidade escolhida pelo utilizador, já com coordenadas. */
 data class City(
     val name: String,
     val country: String?,
     val latitude: Double,
     val longitude: Double
-)
+) {
+    /** Mesma localização, mesmo que o nome seja diferente (ex.: "Minha localização"). */
+    fun isSameLocation(other: City): Boolean =
+        latitude == other.latitude && longitude == other.longitude
+}
 
 data class DailyForecast(
     val day: String,
