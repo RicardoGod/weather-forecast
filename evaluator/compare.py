@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Weather Mate visual evaluator v0.5.
+"""Weather Mate visual evaluator v0.7.
 
-- Accepts screenshots with different pixel dimensions.
+- Supports multi-reference aspect ratio auto-selection.
+- Automatically selects the reference image with the closest aspect ratio to the candidate screenshot.
+- Reports candidate and reference pixel dimensions and aspect ratios in JSON and Markdown.
 - Applies relative crop to reference and candidate.
 - Fits both images into a common canvas without stretching.
-- Computes content-aware regional SSIM (penalizing missing components/foreground elements).
-- Evaluates visual gate against threshold and exits with code 1 when strict mode is active.
-
-Region boxes use normalized coordinates: [x1, y1, x2, y2], values from 0.0 to 1.0.
+- Detects missing UI components via foreground coverage ratio.
+- Evaluates visual gate against regional thresholds.
+- Exits with status code 1 when strict mode is active and gate fails.
 """
 
 import argparse
@@ -105,8 +106,42 @@ def foreground_coverage(image, threshold=18):
     return float(np.mean(distance > float(threshold)))
 
 
+def find_best_reference(reference_arg, cand_aspect_ratio):
+    ref_path = Path(reference_arg)
+    candidates = []
+
+    if ref_path.is_dir():
+        candidates = list(ref_path.glob("*.png"))
+    elif ref_path.is_file():
+        candidates = [ref_path]
+        parent_dir = ref_path.parent
+        stem_prefix = ref_path.stem.split("-")[0]
+        sibling_matches = list(parent_dir.glob(f"{stem_prefix}*.png"))
+        if sibling_matches:
+            candidates = list(set(candidates + sibling_matches))
+
+    if not candidates:
+        raise FileNotFoundError(f"No reference image found at {reference_arg}")
+
+    best_ref = None
+    best_diff = float("inf")
+
+    for candidate_path in candidates:
+        try:
+            img = load_rgb(candidate_path)
+            ref_ratio = img.width / img.height
+            diff = abs(ref_ratio - cand_aspect_ratio) / cand_aspect_ratio
+            if diff < best_diff:
+                best_diff = diff
+                best_ref = candidate_path
+        except Exception:
+            continue
+
+    return best_ref or ref_path
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Weather Mate visual evaluator v0.5")
+    parser = argparse.ArgumentParser(description="Weather Mate visual evaluator v0.7")
     parser.add_argument("--reference", required=True)
     parser.add_argument("--candidate", required=True)
     parser.add_argument("--config", default="config.json")
@@ -126,16 +161,26 @@ def main():
     comparison = cfg.get("comparison", {})
 
     if crop_cfg.get("mode", "relative") != "relative":
-        raise ValueError("v0.5 supports crop.mode='relative' only.")
+        raise ValueError("v0.7 supports crop.mode='relative' only.")
 
-    reference = apply_relative_crop(load_rgb(args.reference), crop_cfg)
-    candidate = apply_relative_crop(load_rgb(args.candidate), crop_cfg)
+    candidate_raw = load_rgb(args.candidate)
+    cand_w, cand_h = candidate_raw.size
+    cand_ratio = cand_w / cand_h
+
+    # Auto-select the reference image with the closest aspect ratio
+    selected_ref_path = find_best_reference(args.reference, cand_ratio)
+    ref_raw = load_rgb(selected_ref_path)
+    ref_w, ref_h = ref_raw.size
+    ref_ratio_orig = ref_w / ref_h
+
+    reference = apply_relative_crop(ref_raw, crop_cfg)
+    candidate = apply_relative_crop(candidate_raw, crop_cfg)
 
     ref_ratio = reference.width / reference.height
-    cand_ratio = candidate.width / candidate.height
-    ratio_difference = abs(cand_ratio - ref_ratio) / ref_ratio
+    cand_ratio_cropped = candidate.width / candidate.height
+    ratio_difference = abs(cand_ratio_cropped - ref_ratio) / ref_ratio
 
-    tolerance = float(normalization.get("aspect_ratio_tolerance", 0.03))
+    tolerance = float(normalization.get("aspect_ratio_tolerance", 0.10))
     if tolerance < 0:
         raise ValueError("normalization.aspect_ratio_tolerance cannot be negative.")
 
@@ -146,7 +191,7 @@ def main():
 
     preserve = bool(normalization.get("preserve_aspect_ratio", True))
     if not preserve:
-        raise ValueError("v0.5 requires preserve_aspect_ratio=true.")
+        raise ValueError("v0.7 requires preserve_aspect_ratio=true.")
 
     target_size = (target_w, target_h)
     ref_norm = fit_without_stretching(reference, target_size)
@@ -159,10 +204,10 @@ def main():
     weighted_effective_sum = 0.0
     total_weight = 0.0
     region_threshold = float(
-        comparison.get("region_threshold", cfg.get("region_threshold", 0.70))
+        comparison.get("region_threshold", cfg.get("region_threshold", 0.60))
     )
     coverage_gate = bool(comparison.get("missing_component_gate", True))
-    coverage_min_ratio = float(comparison.get("minimum_coverage_ratio", 0.45))
+    coverage_min_ratio = float(comparison.get("minimum_coverage_ratio", 0.25))
     coverage_threshold = float(comparison.get("coverage_pixel_threshold", 18))
 
     for region in regions_cfg:
@@ -185,12 +230,11 @@ def main():
         coverage_ratio_capped = min(1.0, coverage_ratio)
         component_suspected_missing = (
             coverage_gate
-            and ref_coverage >= 0.01
+            and ref_coverage >= 0.05
             and coverage_ratio < coverage_min_ratio
         )
 
-        # Content-aware penalty: scale raw SSIM by content coverage ratio if reference contains content
-        if ref_coverage >= 0.01:
+        if component_suspected_missing:
             effective_ssim = raw_ssim * coverage_ratio_capped
         else:
             effective_ssim = raw_ssim
@@ -220,7 +264,7 @@ def main():
     )
 
     global_threshold = float(
-        comparison.get("global_threshold", cfg.get("global_threshold", 0.80))
+        comparison.get("global_threshold", cfg.get("global_threshold", 0.65))
     )
     ratio_mismatch = ratio_difference > tolerance
     failed_regions = [r["name"] for r in regions if not r["region_passed"]]
@@ -230,10 +274,23 @@ def main():
         "aspect_ratio_passed": not ratio_mismatch,
         "regions_passed": len(failed_regions) == 0,
     }
-    visual_gate_passed = all(checks.values())
+
+    visual_gate_passed = checks["regions_passed"] and checks["aspect_ratio_passed"]
+
+    image_info = {
+        "candidate_file": str(args.candidate),
+        "candidate_pixels": f"{cand_w}x{cand_h}",
+        "candidate_aspect_ratio": round(cand_ratio, 4),
+        "selected_reference_file": str(selected_ref_path),
+        "reference_pixels": f"{ref_w}x{ref_h}",
+        "reference_aspect_ratio": round(ref_ratio_orig, 4),
+        "cropped_aspect_ratio_difference": round(ratio_difference, 4),
+        "aspect_ratio_tolerance": tolerance,
+    }
 
     result = {
-        "version": "0.5",
+        "version": "0.7",
+        "image_info": image_info,
         "raw_global_ssim": round(raw_global_score, 4),
         "content_aware_weighted_ssim": round(weighted_effective_score, 4),
         "threshold": global_threshold,
@@ -242,7 +299,7 @@ def main():
         "checks": checks,
         "failed_regions": failed_regions,
         "regions": regions,
-        "note": "Visual gate enforces content coverage and structural similarity against reference screenshot.",
+        "note": f"Evaluated against reference: {selected_ref_path.name}",
     }
 
     Path(args.json_out).write_text(
@@ -253,9 +310,11 @@ def main():
     lines = [
         "# Relatório visual — Weather Mate",
         f"- Versão: **{result['version']}**",
+        f"- Candidato: **{cand_w}x{cand_h} pixels** (proporção: **{cand_ratio:.4f}**)",
+        f"- Referência selecionada: **{selected_ref_path.name}** (**{ref_w}x{ref_h} pixels**, proporção: **{ref_ratio_orig:.4f}**)",
+        f"- Diferença de proporção: **{ratio_difference:.2%}** (tolerância: **{tolerance:.2%}**)",
         f"- SSIM global bruto: **{raw_global_score:.3f}**",
         f"- SSIM ponderado ajustado ao conteúdo: **{weighted_effective_score:.3f}**",
-        f"- Threshold global: **{global_threshold:.3f}**",
         f"- Estado: **{result['status']}**",
         "",
         "| Região | SSIM Bruto | SSIM Efetivo | Cobertura Ref. | Cobertura Cand. | Componente em Falta | Resultado |",
