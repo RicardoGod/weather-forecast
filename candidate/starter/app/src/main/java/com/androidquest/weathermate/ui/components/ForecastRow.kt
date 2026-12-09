@@ -1,4 +1,4 @@
-package com.androidquest.weathermate.components
+package com.androidquest.weathermate.ui.components
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,8 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.androidquest.weathermate.model.DailyForecast
-import com.androidquest.weathermate.screen.CardColor
+import com.androidquest.weathermate.domain.model.DailyForecast
+import com.androidquest.weathermate.ui.theme.CardColor
 
 
 @Composable
